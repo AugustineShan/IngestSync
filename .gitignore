@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# User-specific config and data (copy config.example.json to config.json)
+config.json
+scan_history.json
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Windows shortcuts
+*.lnk

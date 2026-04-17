@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IngestSync</title>
+<style>
+/* ── CSS Variables ── */
+:root {
+  --bg: #f7f8fa;
+  --card: #ffffff;
+  --text: #1a1a2e;
+  --text-secondary: #6b7280;
+  --border: #e5e7eb;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --primary-disabled: #93c5fd;
+  --success: #10b981;
+  --danger: #ef4444;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 3px rgba(0,0,0,.08);
+  --shadow-md: 0 4px 12px rgba(0,0,0,.1);
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --space: 16px;
+  --space-sm: 8px;
+  --space-xs: 4px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ── Layout ── */
+.app { max-width: 800px; margin: 0 auto; padding: 24px 16px; }
+
+.header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+.header h1 { font-size: 22px; font-weight: 700; }
+.header p { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+
+/* ── Tabs ── */
+.tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 2px solid var(--border);
+  margin-bottom: var(--space);
+}
+.tab-btn {
+  flex: 1;
+  padding: 10px 0;
+  border: none;
+  background: none;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  transition: color .15s, border-color .15s;
+}
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+/* ── Card ── */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space);
+  box-shadow: var(--shadow);
+  margin-bottom: var(--space);
+}
+
+/* ── Buttons ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, transform .1s, opacity .15s;
+}
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+.btn-success { background: var(--success); color: #fff; }
+.btn-success:hover:not(:disabled) { background: #059669; }
+
+.btn-outline {
+  background: transparent;
+  color: var(--primary);
+  border: 1.5px solid var(--primary);
+}
+.btn-outline:hover:not(:disabled) { background: rgba(59,130,246,.06); }
+
+.btn-sm { padding: 6px 12px; font-size: 13px; }
+
+.btn-block { width: 100%; }
+
+/* ── Input ── */
+.input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-family: var(--font);
+  transition: border-color .15s;
+  outline: none;
+}
+.input:focus { border-color: var(--primary); }
+
+/* ── Stats ── */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-sm);
+  margin-bottom: var(--space);
+}
+.stat-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  text-align: center;
+}
+.stat-card .num { font-size: 28px; font-weight: 700; color: var(--primary); }
+.stat-card .label { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+/* ── Source Group ── */
+.source-group { margin-bottom: var(--space-sm); }
+.source-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  user-select: none;
+  transition: background .15s;
+}
+.source-header:hover { background: #eef0f4; }
+.source-header .arrow { transition: transform .15s; font-size: 12px; }
+.source-header .arrow.open { transform: rotate(90deg); }
+.source-header .count {
+  background: var(--primary);
+  color: #fff;
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-weight: 600;
+}
+
+.source-body {
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  overflow: hidden;
+  max-height: 0;
+  transition: max-height .25s ease;
+}
+.source-body.open { max-height: 2000px; }
+
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.file-item:last-child { border-bottom: none; }
+.file-item input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; }
+.file-item .path { color: var(--text-secondary); word-break: break-all; }
+
+/* ── Filter ── */
+.filter-bar {
+  margin-bottom: var(--space-sm);
+}
+
+/* ── Prompt Output ── */
+.prompt-box {
+  width: 100%;
+  min-height: 120px;
+  max-height: 300px;
+  padding: 12px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: "Cascadia Code", "Fira Code", monospace;
+  font-size: 13px;
+  line-height: 1.7;
+  resize: vertical;
+  background: var(--bg);
+  outline: none;
+}
+.prompt-box:focus { border-color: var(--primary); }
+
+.prompt-actions {
+  display: flex;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+  align-items: center;
+}
+
+/* ── Toast ── */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: var(--text);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 0;
+  transition: all .3s ease;
+  z-index: 999;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ── History ── */
+.history-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--space-sm);
+  overflow: hidden;
+}
+.history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: var(--bg);
+  cursor: pointer;
+  user-select: none;
+}
+.history-header:hover { background: #eef0f4; }
+.history-header .meta { font-size: 13px; color: var(--text-secondary); }
+.history-header .badge {
+  background: var(--success);
+  color: #fff;
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-weight: 600;
+}
+.history-body {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height .25s ease;
+  border-top: 1px solid transparent;
+}
+.history-body.open {
+  max-height: 600px;
+  border-top-color: var(--border);
+}
+.history-body pre {
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  font-family: "Cascadia Code", "Fira Code", monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: var(--bg);
+  margin: 0;
+}
+
+/* ── Config ── */
+.config-section label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: var(--space-xs);
+}
+.config-section .input { margin-bottom: var(--space); }
+
+.dir-status {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-sm);
+  margin-top: var(--space);
+}
+.dir-card {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.dir-card .name { font-weight: 600; }
+.dir-card .info { color: var(--text-secondary); margin-top: 2px; }
+.dir-card .info.ok { color: var(--success); }
+.dir-card .info.err { color: var(--danger); }
+
+/* ── Empty State ── */
+.empty {
+  text-align: center;
+  padding: 32px 16px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+/* ── Spinner ── */
+.spinner {
+  display: inline-block;
+  width: 16px; height: 16px;
+  border: 2px solid rgba(255,255,255,.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin .6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Mobile ── */
+@media (max-width: 600px) {
+  .app { padding: 16px 10px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .prompt-actions { flex-direction: column; }
+  .prompt-actions .btn { width: 100%; }
+  .dir-status { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div id="app" class="app">
+  <!-- Header -->
+  <div class="header">
+    <h1>IngestSync</h1>
+    <p>Obsidian Wiki Ingest Manager</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button
+      v-for="t in tabs" :key="t.key"
+      class="tab-btn" :class="{ active: tab === t.key }"
+      @click="tab = t.key"
+    >{{ t.label }}</button>
+  </div>
+
+  <!-- ==================== Tab: Config ==================== -->
+  <template v-if="tab === 'config'">
+    <div class="card">
+      <div class="config-section">
+        <label>Vault 根目录</label>
+        <input class="input" v-model="configVault" placeholder="/path/to/your/obsidian/vault">
+      </div>
+
+      <div class="config-section" style="margin-top:16px">
+        <label>同步目录</label>
+        <p style="font-size:12px; color:var(--text-secondary); margin-bottom:8px">
+          只扫描这些 vault 子文件夹，不在列表中的文件夹和根目录 .md 文件会被忽略。
+        </p>
+        <div v-for="(name, i) in syncDirs" :key="i"
+             style="display:flex; gap:6px; align-items:center; margin-bottom:6px">
+          <input class="input" v-model="syncDirs[i]" placeholder="把你想要同步的子文件夹放到这里" style="flex:1">
+          <button class="btn btn-sm" style="background:var(--danger); color:#fff; min-width:32px; padding:6px 10px"
+                  @click="syncDirs.splice(i, 1)">✕</button>
+        </div>
+        <button class="btn btn-outline btn-sm" @click="syncDirs.push('')" style="margin-top:4px">+ 添加文件夹</button>
+      </div>
+
+      <button class="btn btn-primary" :disabled="savingConfig" @click="saveConfig" style="margin-top:16px">
+        <span v-if="savingConfig" class="spinner"></span>
+        {{ savingConfig ? '保存中...' : '保存配置' }}
+      </button>
+    </div>
+
+    <!-- Feature Guide -->
+    <div class="card" style="font-size:13px; line-height:1.8; color:var(--text-secondary)">
+      <div style="font-weight:700; font-size:14px; color:var(--text); margin-bottom:8px">使用说明</div>
+      <p><strong>1. 配置目录</strong> — 填入 Obsidian vault 根目录路径，然后添加需要同步的子文件夹名。同步目录是白名单机制：只有列出的子文件夹会被扫描，不在白名单中的子文件夹和 vault 根目录下的 .md 文件都不会被处理。这样可以避免全库扫描浪费 token。</p>
+      <p><strong>2. 扫描增量</strong> — 对比 vault 源目录与 <code>.raw/</code> 归档目录，找出尚未 ingest 的 <code>.md</code> 文件。勾选后点击「生成指令」，复制粘贴到 Claude Code 即可执行。</p>
+      <p><strong>3. 整理 .raw/</strong> — claude-obsidian ingest 后会将原始文件复制到 <code>.raw/</code>。如果 <code>.raw/</code> 内的文件平铺在根目录而非镜像源目录结构，点击此按钮可自动整理。它会根据源目录的子路径将文件移动到正确位置。</p>
+    </div>
+  </template>
+  <template v-if="tab === 'scan'">
+    <!-- Step 1: Scan + Organize buttons -->
+    <div class="card" style="display:flex; gap:8px">
+      <button class="btn btn-primary" style="flex:1" :disabled="scanning" @click="doScan">
+        <span v-if="scanning" class="spinner"></span>
+        {{ scanning ? '扫描中...' : '扫描增量' }}
+      </button>
+      <button class="btn btn-outline" style="flex:1" :disabled="organizing" @click="doOrganize">
+        <span v-if="organizing" class="spinner"></span>
+        {{ organizing ? '整理中...' : '整理 .raw/' }}
+      </button>
+    </div>
+
+    <!-- Organize Result -->
+    <div class="card" v-if="organizeResult" style="margin-bottom:16px">
+      <div v-if="organizeResult.all_clean" style="text-align:center; color:var(--success); font-weight:600; padding:8px 0">
+        ✅ .raw/ 结构已与 vault 一致
+      </div>
+      <template v-else>
+        <div v-if="organizeResult.organized_count > 0" style="margin-bottom:12px">
+          <div style="font-weight:600; cursor:pointer; user-select:none" @click="orgDetailOpen = !orgDetailOpen">
+            ✅ 已整理 {{ organizeResult.organized_count }} 个文件
+            <span style="font-weight:400; font-size:12px; color:var(--text-secondary)">{{ orgDetailOpen ? '收起 ▲' : '展开 ▼' }}</span>
+          </div>
+          <div v-if="orgDetailOpen" style="max-height:200px; overflow-y:auto; margin-top:6px; border:1px solid var(--border); border-radius:var(--radius-sm); padding:8px">
+            <div v-for="item in organizeResult.organized" :key="item.to" style="font-size:12px; color:var(--text-secondary); padding:1px 0">
+              {{ item.from }} → {{ item.to }}
+            </div>
+          </div>
+        </div>
+        <div v-if="organizeResult.ambiguous_count > 0" style="margin-bottom:12px">
+          <div style="font-weight:600; margin-bottom:6px; color:#f59e0b">⚠️ 需人工确认 {{ organizeResult.ambiguous_count }} 个</div>
+          <div v-for="a in organizeResult.ambiguous" :key="a.filename" style="font-size:13px; padding:4px 0; border-bottom:1px solid var(--border)">
+            <strong>{{ a.filename }}</strong>
+            <div v-for="c in a.candidates" :key="c" style="color:var(--text-secondary); padding-left:12px">↳ {{ c }}</div>
+          </div>
+        </div>
+        <div v-if="organizeResult.skipped > 0" style="font-size:13px; color:var(--text-secondary)">
+          ⏭️ 跳过 {{ organizeResult.skipped }} 个（源目录无匹配）
+        </div>
+      </template>
+    </div>
+
+    <!-- Step 2: Results -->
+    <template v-if="scanResult">
+      <!-- Stats -->
+      <div class="stats">
+        <div class="stat-card">
+          <div class="num">{{ scanResult.total_pending }}</div>
+          <div class="label">待 Ingest</div>
+        </div>
+        <div class="stat-card" v-for="(src, name) in scanResult.by_source" :key="name">
+          <div class="num">{{ src.count }}</div>
+          <div class="label">{{ name }}</div>
+        </div>
+      </div>
+
+      <template v-if="scanResult.total_pending > 0">
+        <!-- Filter -->
+        <div class="filter-bar">
+          <input class="input" v-model="filter" placeholder="筛选文件名...">
+        </div>
+
+        <!-- Select all -->
+        <div style="margin-bottom:8px; display:flex; align-items:center; gap:8px">
+          <label style="font-size:13px; display:flex; align-items:center; gap:6px; cursor:pointer">
+            <input type="checkbox" :checked="allChecked" @change="toggleAll" style="accent-color:var(--primary); width:16px; height:16px;">
+            全选 ({{ checkedFiles.length }}/{{ filteredTotal }})
+          </label>
+        </div>
+
+        <!-- File groups -->
+        <div class="source-group" v-for="(src, name) in scanResult.by_source" :key="name">
+          <template v-if="src.count > 0">
+            <div class="source-header" @click="toggleGroup(name)">
+              <span>
+                <span class="arrow" :class="{ open: groups[name] }">&#9654;</span>
+                &nbsp;{{ name }}
+              </span>
+              <span class="count">{{ src.count }}</span>
+            </div>
+            <div class="source-body" :class="{ open: groups[name] }">
+              <div
+                class="file-item"
+                v-for="(f, i) in visibleFiles(src.files, name)"
+                :key="f.path"
+              >
+                <input
+                  type="checkbox"
+                  :checked="checkedSet.has(f.path)"
+                  @change="toggleCheck(f.path)"
+                >
+                <span class="path">{{ f.relative }}</span>
+              </div>
+              <div v-if="hasMore(src.files)" class="file-item" style="justify-content:center">
+                <button class="btn btn-outline btn-sm" @click="loadMore(name)">
+                  加载更多 ({{ src.files.length - (visibleCounts[name]||20) }} 条)
+                </button>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <!-- Generate -->
+        <div class="card" style="margin-top:16px">
+          <button
+            class="btn btn-success btn-block"
+            :disabled="generating || checkedFiles.length === 0"
+            @click="doGenerate"
+          >
+            <span v-if="generating" class="spinner"></span>
+            {{ generating ? '生成中...' : `生成指令 (${checkedFiles.length} 条)` }}
+          </button>
+
+          <template v-if="promptText">
+            <textarea class="prompt-box" readonly :value="promptText" style="margin-top:12px"></textarea>
+            <div class="prompt-actions">
+              <button class="btn btn-primary" @click="copyPrompt">
+                一键复制
+              </button>
+              <span style="font-size:13px; color:var(--text-secondary)">
+                共 {{ promptCount }} 条指令
+              </span>
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <div v-else class="card empty">
+        所有文件均已 ingest，无增量。
+      </div>
+    </template>
+  </template>
+
+  <!-- ==================== Tab: History ==================== -->
+  <template v-if="tab === 'history'">
+    <div v-if="history.length === 0" class="card empty">
+      暂无历史记录
+    </div>
+    <div
+      class="history-item"
+      v-for="h in history" :key="h.id"
+    >
+      <div class="history-header" @click="toggleHist(h.id)">
+        <div>
+          <strong>{{ h.scanned_at.replace('T', ' ') }}</strong>
+          <span class="meta" style="margin-left:8px">{{ h.generated_count }} 条指令</span>
+        </div>
+        <span class="badge">{{ h.generated_count }}</span>
+      </div>
+      <div class="history-body" :class="{ open: histOpen === h.id }">
+        <pre>{{ h.files.map(f => 'ingest ' + f).join('\n') }}</pre>
+        <div style="padding:8px 12px">
+          <button class="btn btn-outline btn-sm" @click="copyHistory(h)">复制指令</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+
+  <!-- Toast -->
+  <div class="toast" :class="{ show: toastShow }">{{ toastMsg }}</div>
+</div>
+
+<!-- Vue 3 CDN -->
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script>
+const { createApp, ref, reactive, computed, watch } = Vue;
+
+createApp({
+  setup() {
+    const tabs = [
+      { key: 'config', label: '配置' },
+      { key: 'scan', label: '扫描' },
+      { key: 'history', label: '历史' },
+    ];
+    const tab = ref('config');
+
+    // ---- Toast ----
+    const toastShow = ref(false);
+    const toastMsg = ref('');
+    let toastTimer = null;
+    function toast(msg) {
+      toastMsg.value = msg;
+      toastShow.value = true;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastShow.value = false; }, 2200);
+    }
+
+    // ---- Config ----
+    const configVault = ref('');
+    const savingConfig = ref(false);
+    const syncDirs = reactive([]);
+
+    async function loadConfig() {
+      try {
+        const r = await fetch('/api/config');
+        const d = await r.json();
+        configVault.value = d.vault_root || '';
+        const sm = d.source_map || {};
+        syncDirs.splice(0, syncDirs.length);
+        for (const key of Object.keys(sm)) {
+          syncDirs.push(key);
+        }
+      } catch {}
+    }
+
+    async function saveConfig() {
+      savingConfig.value = true;
+      try {
+        const sm = {};
+        for (const name of syncDirs) {
+          const n = name.trim();
+          if (n) sm[n] = n.toLowerCase();
+        }
+        const r = await fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ vault_root: configVault.value, source_map: sm }),
+        });
+        if (!r.ok) {
+          const e = await r.json();
+          toast(e.detail || '保存失败');
+          return;
+        }
+        toast('配置已保存');
+      } catch { toast('网络错误'); }
+      finally { savingConfig.value = false; }
+    }
+
+    // ---- Scan ----
+    const scanning = ref(false);
+    const scanResult = ref(null);
+    const organizing = ref(false);
+    const organizeResult = ref(null);
+    const orgDetailOpen = ref(false);
+    const filter = ref('');
+    const groups = reactive({});
+    const checkedSet = reactive(new Set());
+    const visibleCounts = reactive({});
+    const BATCH = 20;
+
+    async function doScan() {
+      scanning.value = true;
+      scanResult.value = null;
+      filter.value = '';
+      try {
+        const r = await fetch('/api/scan', { method: 'POST' });
+        if (!r.ok) { toast('扫描失败'); return; }
+        scanResult.value = await r.json();
+        // Reset state
+        checkedSet.clear();
+        for (const k of Object.keys(groups)) delete groups[k];
+        for (const k of Object.keys(visibleCounts)) delete visibleCounts[k];
+        // Check all by default
+        for (const [, src] of Object.entries(scanResult.value.by_source)) {
+          for (const f of src.files) checkedSet.add(f.path);
+        }
+      } catch { toast('网络错误'); }
+      finally { scanning.value = false; }
+    }
+
+    async function doOrganize() {
+      organizing.value = true;
+      organizeResult.value = null;
+      orgDetailOpen.value = false;
+      try {
+        const r = await fetch('/api/organize-raw', { method: 'POST' });
+        if (!r.ok) { toast('整理失败'); return; }
+        organizeResult.value = await r.json();
+        if (organizeResult.value.all_clean) {
+          toast('✅ .raw/ 结构已一致');
+        } else {
+          toast(`已整理 ${organizeResult.value.organized_count} 个文件`);
+        }
+      } catch { toast('网络错误'); }
+      finally { organizing.value = false; }
+    }
+
+    function toggleGroup(name) {
+      groups[name] = !groups[name];
+    }
+
+    function getVisibleCount(name, total) {
+      if (!(name in visibleCounts)) visibleCounts[name] = BATCH;
+      return visibleCounts[name];
+    }
+
+    function visibleFiles(files, name) {
+      const filtered = filter.value
+        ? files.filter(f => f.relative.toLowerCase().includes(filter.value.toLowerCase()))
+        : files;
+      const count = getVisibleCount(name, filtered.length);
+      return filtered.slice(0, count);
+    }
+
+    function hasMore(files) {
+      if (!scanResult.value) return false;
+      const name = Object.entries(scanResult.value.by_source)
+        .find(([, s]) => s.files === files)?.[0];
+      if (!name) return false;
+      const filtered = filter.value
+        ? files.filter(f => f.relative.toLowerCase().includes(filter.value.toLowerCase()))
+        : files;
+      return getVisibleCount(name, filtered.length) < filtered.length;
+    }
+
+    function loadMore(name) {
+      visibleCounts[name] = (visibleCounts[name] || BATCH) + BATCH;
+    }
+
+    const filteredTotal = computed(() => {
+      if (!scanResult.value) return 0;
+      let t = 0;
+      for (const src of Object.values(scanResult.value.by_source)) {
+        if (filter.value) {
+          t += src.files.filter(f => f.relative.toLowerCase().includes(filter.value.toLowerCase())).length;
+        } else {
+          t += src.files.length;
+        }
+      }
+      return t;
+    });
+
+    const checkedFiles = computed(() => {
+      if (!scanResult.value) return [];
+      const all = [];
+      for (const src of Object.values(scanResult.value.by_source)) {
+        for (const f of src.files) {
+          if (checkedSet.has(f.path)) all.push(f.path);
+        }
+      }
+      return all;
+    });
+
+    const allChecked = computed(() => {
+      if (!scanResult.value || filteredTotal.value === 0) return false;
+      // Check if all filtered files are checked
+      for (const src of Object.values(scanResult.value.by_source)) {
+        for (const f of src.files) {
+          if (filter.value && !f.relative.toLowerCase().includes(filter.value.toLowerCase())) continue;
+          if (!checkedSet.has(f.path)) return false;
+        }
+      }
+      return true;
+    });
+
+    function toggleCheck(path) {
+      if (checkedSet.has(path)) checkedSet.delete(path);
+      else checkedSet.add(path);
+    }
+
+    function toggleAll() {
+      if (allChecked.value) {
+        // Uncheck all filtered
+        for (const src of Object.values(scanResult.value.by_source)) {
+          for (const f of src.files) {
+            if (filter.value && !f.relative.toLowerCase().includes(filter.value.toLowerCase())) continue;
+            checkedSet.delete(f.path);
+          }
+        }
+      } else {
+        // Check all filtered
+        for (const src of Object.values(scanResult.value.by_source)) {
+          for (const f of src.files) {
+            if (filter.value && !f.relative.toLowerCase().includes(filter.value.toLowerCase())) continue;
+            checkedSet.add(f.path);
+          }
+        }
+      }
+    }
+
+    // Reset filter & pagination when filter changes
+    watch(filter, () => {
+      for (const k of Object.keys(visibleCounts)) delete visibleCounts[k];
+    });
+
+    // ---- Generate ----
+    const generating = ref(false);
+    const promptText = ref('');
+    const promptCount = ref(0);
+
+    async function doGenerate() {
+      generating.value = true;
+      promptText.value = '';
+      try {
+        const r = await fetch('/api/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ files: checkedFiles.value }),
+        });
+        if (!r.ok) { toast('生成失败'); return; }
+        const d = await r.json();
+        promptText.value = d.prompt;
+        promptCount.value = d.count;
+      } catch { toast('网络错误'); }
+      finally { generating.value = false; }
+    }
+
+    async function copyPrompt() {
+      try {
+        await navigator.clipboard.writeText(promptText.value);
+        toast('已复制，去 Claude Code 粘贴');
+      } catch { toast('复制失败，请手动复制'); }
+    }
+
+    // ---- History ----
+    const history = ref([]);
+    const histOpen = ref(null);
+
+    async function loadHistory() {
+      try {
+        const r = await fetch('/api/history');
+        history.value = await r.json();
+      } catch {}
+    }
+
+    function toggleHist(id) {
+      histOpen.value = histOpen.value === id ? null : id;
+    }
+
+    async function copyHistory(h) {
+      const text = h.files.map(f => 'ingest ' + f).join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        toast('已复制');
+      } catch { toast('复制失败'); }
+    }
+
+    // ---- Tab switch: load data ----
+    watch(tab, (t) => {
+      if (t === 'history') loadHistory();
+      if (t === 'config') loadConfig();
+    });
+
+    // Init
+    loadConfig();
+
+    return {
+      tabs, tab,
+      toastShow, toastMsg, toast,
+      // config
+      configVault, savingConfig, saveConfig, syncDirs,
+      // scan
+      scanning, scanResult, doScan,
+      organizing, organizeResult, doOrganize, orgDetailOpen,
+      filter, groups, toggleGroup,
+      visibleFiles, hasMore, loadMore, visibleCounts,
+      filteredTotal,
+      checkedFiles, checkedSet, allChecked, toggleCheck, toggleAll,
+      // generate
+      generating, promptText, promptCount, doGenerate, copyPrompt,
+      // history
+      history, histOpen, toggleHist, copyHistory,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
